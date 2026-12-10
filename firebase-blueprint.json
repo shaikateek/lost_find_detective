@@ -1,0 +1,560 @@
+{
+  "entities": {
+    "UserPublic": {
+      "title": "UserPublic",
+      "description": "Non-PII public profile attributes for a student or staff member.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "avatarUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "campusDepartment": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "createdAt", "updatedAt"]
+    },
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Isolated PII and notification preferences for a user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 180
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "studentIdNumber": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "preferredPickupPoint": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "emailNotifications": {
+          "type": "boolean"
+        },
+        "matchAlerts": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "emailNotifications", "matchAlerts", "updatedAt"]
+    },
+    "LostReport": {
+      "title": "LostReport",
+      "description": "A lost item report submitted by a user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "itemName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "enum": ["ID card", "phone", "laptop", "wallet", "book", "keys", "bag", "other"]
+        },
+        "color": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "brand": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "location": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "lastSeenAt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "matched", "claimed", "RECOVERED", "recovered", "archived"]
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "recoveredAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "ownerName",
+        "itemName",
+        "category",
+        "color",
+        "description",
+        "location",
+        "lastSeenAt",
+        "status",
+        "isPublic",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FoundItem": {
+      "title": "FoundItem",
+      "description": "A found item logged by a finder or campus desk.",
+      "type": "object",
+      "properties": {
+        "finderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "finderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "itemName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "enum": ["ID card", "phone", "laptop", "wallet", "book", "keys", "bag", "other"]
+        },
+        "color": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "brand": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "location": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "keptLocation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "status": {
+          "type": "string",
+          "enum": ["available", "matched", "claimed", "RETURNED", "recovered", "archived"]
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "recoveredAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "finderId",
+        "finderName",
+        "itemName",
+        "category",
+        "color",
+        "description",
+        "location",
+        "keptLocation",
+        "status",
+        "isPublic",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ItemMatch": {
+      "title": "ItemMatch",
+      "description": "AI match pairing a lost report and found item with verification questions and claim answers.",
+      "type": "object",
+      "properties": {
+        "lostId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "lostOwnerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "lostItemName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "foundId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "finderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "foundItemName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "foundCategory": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "foundLocation": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "foundKeptLocation": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "foundImageUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "score": {
+          "type": "number"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "distinguishingQuestions": {
+          "type": "array"
+        },
+        "claimAnswers": {
+          "type": "array"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "claim_submitted", "claimed", "rejected"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "lostId",
+        "lostOwnerId",
+        "lostItemName",
+        "foundId",
+        "finderId",
+        "foundItemName",
+        "score",
+        "reason",
+        "distinguishingQuestions",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "User notification for matches, claims, confirmations, and recovery updates.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "type": {
+          "type": "string",
+          "enum": ["match", "claim", "confirmed", "recovery", "system"]
+        },
+        "relatedId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "dedupeKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "read": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "senderId", "title", "message", "type", "read", "createdAt"]
+    },
+    "RecoveryRecord": {
+      "title": "RecoveryRecord",
+      "description": "Handover and final admin-confirmed recovery record for a verified match.",
+      "type": "object",
+      "properties": {
+        "matchId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "lostId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "foundId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "finderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "itemName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "pickupLocation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "scheduledHandover": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "stage": {
+          "type": "string",
+          "enum": ["verified", "pickup_scheduled", "handed_over", "completed"]
+        },
+        "recoveredAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "confirmedByAdminId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "confirmedByAdminEmail": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "matchId",
+        "lostId",
+        "foundId",
+        "ownerId",
+        "finderId",
+        "itemName",
+        "pickupLocation",
+        "stage",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Explicit admin allowlist record.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 180
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "grantedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPublic" },
+      "description": "Public non-PII user display metadata."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivate" },
+      "description": "Strictly isolated user PII and notification settings."
+    },
+    "/lost_reports/{reportId}": {
+      "schema": { "$ref": "#/entities/LostReport" },
+      "description": "Student lost item reports."
+    },
+    "/found_items/{itemId}": {
+      "schema": { "$ref": "#/entities/FoundItem" },
+      "description": "Found items reported by students or campus staff."
+    },
+    "/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/ItemMatch" },
+      "description": "AI-generated match records linking lost and found items with verification state."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/NotificationItem" },
+      "description": "Targeted notifications for match alerts, claims, and recovery milestones."
+    },
+    "/recoveries/{recoveryId}": {
+      "schema": { "$ref": "#/entities/RecoveryRecord" },
+      "description": "Handover and admin-confirmed recovery tracking records between owner and finder."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "RBAC admin registry."
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "Lost & Found Detective",
+  "description": "Report lost or found items with photos and discover smart matches powered by Supabase.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

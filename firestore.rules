@@ -1,0 +1,528 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helper Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (request.auth.token.email == 'shaikateek08@gmail.com' && request.auth.token.email_verified == true)
+      );
+    }
+
+    function isValidNonEmptyString(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidOptionalId(data, field) {
+      return !(field in data) || isValidId(data[field]);
+    }
+
+    function isValidOptionalTimestamp(data, field) {
+      return !(field in data) || data[field] is timestamp;
+    }
+
+    function isValidOptionalBool(data, field) {
+      return !(field in data) || data[field] is bool;
+    }
+
+    function isValidCategory(cat) {
+      return cat in ['ID card', 'phone', 'laptop', 'wallet', 'book', 'keys', 'bag', 'other'];
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserPublic(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'avatarUrl', 'campusDepartment', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isValidNonEmptyString(data.displayName, 100)
+        && isValidOptionalString(data, 'avatarUrl', 500)
+        && isValidOptionalString(data, 'campusDepartment', 100)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivate(data) {
+      return data.keys().hasAll(['uid', 'email', 'emailNotifications', 'matchAlerts', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'phone', 'studentIdNumber', 'preferredPickupPoint', 'emailNotifications', 'matchAlerts', 'updatedAt'])
+        && isValidId(data.uid)
+        && isValidNonEmptyString(data.email, 180)
+        && isValidOptionalString(data, 'phone', 32)
+        && isValidOptionalString(data, 'studentIdNumber', 40)
+        && isValidOptionalString(data, 'preferredPickupPoint', 160)
+        && data.emailNotifications is bool
+        && data.matchAlerts is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLostReport(data) {
+      return data.keys().hasAll(['ownerId', 'ownerName', 'itemName', 'category', 'color', 'description', 'location', 'lastSeenAt', 'status', 'isPublic', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'ownerName', 'itemName', 'category', 'color', 'brand', 'description', 'location', 'lastSeenAt', 'imageUrl', 'status', 'active', 'isPublic', 'recoveredAt', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && isValidNonEmptyString(data.ownerName, 100)
+        && isValidNonEmptyString(data.itemName, 120)
+        && isValidCategory(data.category)
+        && isValidNonEmptyString(data.color, 60)
+        && isValidOptionalString(data, 'brand', 80)
+        && isValidNonEmptyString(data.description, 1000)
+        && isValidNonEmptyString(data.location, 160)
+        && isValidNonEmptyString(data.lastSeenAt, 64)
+        && isValidOptionalString(data, 'imageUrl', 500)
+        && data.status in ['open', 'matched', 'claimed', 'RECOVERED', 'recovered', 'archived']
+        && isValidOptionalBool(data, 'active')
+        && data.isPublic is bool
+        && isValidOptionalTimestamp(data, 'recoveredAt')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFoundItem(data) {
+      return data.keys().hasAll(['finderId', 'finderName', 'itemName', 'category', 'color', 'description', 'location', 'keptLocation', 'status', 'isPublic', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['finderId', 'finderName', 'itemName', 'category', 'color', 'brand', 'description', 'location', 'keptLocation', 'imageUrl', 'status', 'active', 'isPublic', 'recoveredAt', 'createdAt', 'updatedAt'])
+        && isValidId(data.finderId)
+        && isValidNonEmptyString(data.finderName, 100)
+        && isValidNonEmptyString(data.itemName, 120)
+        && isValidCategory(data.category)
+        && isValidNonEmptyString(data.color, 60)
+        && isValidOptionalString(data, 'brand', 80)
+        && isValidNonEmptyString(data.description, 1000)
+        && isValidNonEmptyString(data.location, 160)
+        && isValidNonEmptyString(data.keptLocation, 160)
+        && isValidOptionalString(data, 'imageUrl', 500)
+        && data.status in ['available', 'matched', 'claimed', 'RETURNED', 'recovered', 'archived']
+        && isValidOptionalBool(data, 'active')
+        && data.isPublic is bool
+        && isValidOptionalTimestamp(data, 'recoveredAt')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidClaimAnswersField(data) {
+      return !('claimAnswers' in data) || (
+        data.claimAnswers is list
+        && data.claimAnswers.size() <= 5
+        && (
+          data.claimAnswers.size() == 0 ||
+          (
+            data.claimAnswers[0] is map
+            && data.claimAnswers[0].keys().hasAll(['question', 'answer'])
+            && data.claimAnswers[0].keys().hasOnly(['question', 'answer'])
+            && isValidNonEmptyString(data.claimAnswers[0].question, 300)
+            && isValidNonEmptyString(data.claimAnswers[0].answer, 600)
+          )
+        )
+      );
+    }
+
+    function isValidMatch(data) {
+      return data.keys().hasAll(['lostId', 'lostOwnerId', 'lostItemName', 'foundId', 'finderId', 'foundItemName', 'score', 'reason', 'distinguishingQuestions', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['lostId', 'lostOwnerId', 'lostItemName', 'foundId', 'finderId', 'foundItemName', 'foundCategory', 'foundLocation', 'foundKeptLocation', 'foundImageUrl', 'score', 'reason', 'distinguishingQuestions', 'claimAnswers', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.lostId)
+        && isValidId(data.lostOwnerId)
+        && isValidNonEmptyString(data.lostItemName, 120)
+        && isValidId(data.foundId)
+        && isValidId(data.finderId)
+        && isValidNonEmptyString(data.foundItemName, 120)
+        && isValidOptionalString(data, 'foundCategory', 40)
+        && isValidOptionalString(data, 'foundLocation', 160)
+        && isValidOptionalString(data, 'foundKeptLocation', 160)
+        && isValidOptionalString(data, 'foundImageUrl', 500)
+        && data.score is number && data.score >= 0 && data.score <= 100
+        && isValidNonEmptyString(data.reason, 500)
+        && data.distinguishingQuestions is list
+        && data.distinguishingQuestions.size() >= 1
+        && data.distinguishingQuestions.size() <= 5
+        && isValidNonEmptyString(data.distinguishingQuestions[0], 300)
+        && isValidClaimAnswersField(data)
+        && data.status in ['pending', 'claim_submitted', 'claimed', 'rejected']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['userId', 'senderId', 'title', 'message', 'type', 'read', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'senderId', 'title', 'message', 'type', 'relatedId', 'dedupeKey', 'read', 'createdAt'])
+        && isValidId(data.userId)
+        && isValidId(data.senderId)
+        && isValidNonEmptyString(data.title, 120)
+        && isValidNonEmptyString(data.message, 500)
+        && data.type in ['match', 'claim', 'confirmed', 'recovery', 'system']
+        && isValidOptionalString(data, 'relatedId', 128)
+        && isValidOptionalId(data, 'dedupeKey')
+        && data.read is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidRecovery(data) {
+      return data.keys().hasAll(['matchId', 'lostId', 'foundId', 'ownerId', 'finderId', 'itemName', 'pickupLocation', 'stage', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['matchId', 'lostId', 'foundId', 'ownerId', 'finderId', 'itemName', 'pickupLocation', 'scheduledHandover', 'notes', 'stage', 'recoveredAt', 'confirmedByAdminId', 'confirmedByAdminEmail', 'createdAt', 'updatedAt'])
+        && isValidId(data.matchId)
+        && isValidId(data.lostId)
+        && isValidId(data.foundId)
+        && isValidId(data.ownerId)
+        && isValidId(data.finderId)
+        && isValidNonEmptyString(data.itemName, 120)
+        && isValidNonEmptyString(data.pickupLocation, 160)
+        && isValidOptionalString(data, 'scheduledHandover', 80)
+        && isValidOptionalString(data, 'notes', 500)
+        && data.stage in ['verified', 'pickup_scheduled', 'handed_over', 'completed']
+        && isValidOptionalTimestamp(data, 'recoveredAt')
+        && isValidOptionalId(data, 'confirmedByAdminId')
+        && isValidOptionalString(data, 'confirmedByAdminEmail', 180)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['uid', 'email', 'grantedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'grantedAt'])
+        && isValidId(data.uid)
+        && isValidNonEmptyString(data.email, 180)
+        && data.grantedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /test/connection {
+      allow get: if isSignedIn();
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isVerifiedEmail()
+        && isOwner(userId)
+        && isValidUserPublic(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerifiedEmail()
+        && isValidUserPublic(incoming())
+        && (isOwner(userId) || isAdmin())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'avatarUrl', 'campusDepartment', 'updatedAt']);
+      allow delete: if isValidId(userId) && isAdmin();
+
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(userId)
+          && isValidId(docId)
+          && isVerifiedEmail()
+          && isOwner(userId)
+          && isValidUserPrivate(incoming())
+          && incoming().uid == request.auth.uid
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(docId)
+          && isVerifiedEmail()
+          && isValidUserPrivate(incoming())
+          && (isOwner(userId) || isAdmin())
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'phone', 'studentIdNumber', 'preferredPickupPoint', 'emailNotifications', 'matchAlerts', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(docId) && isAdmin();
+      }
+    }
+
+    match /lost_reports/{reportId} {
+      allow get: if isValidId(reportId) && isSignedIn() && (isAdmin() || existing().ownerId == request.auth.uid || existing().isPublic == true);
+      allow list: if isAdmin() || (isSignedIn() && (resource.data.ownerId == request.auth.uid || resource.data.isPublic == true));
+      allow create: if isValidId(reportId)
+        && isVerifiedEmail()
+        && isValidLostReport(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().status == 'open'
+        && incoming().active == true
+        && !('recoveredAt' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(reportId)
+        && isVerifiedEmail()
+        && isValidLostReport(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isAdmin()
+            && !(existing().status in ['RECOVERED', 'recovered'])
+            && incoming().diff(existing()).affectedKeys().hasOnly(['itemName', 'category', 'color', 'brand', 'description', 'location', 'lastSeenAt', 'imageUrl', 'status', 'active', 'isPublic', 'recoveredAt', 'updatedAt'])
+            && (
+              !(incoming().status in ['RECOVERED', 'recovered']) ||
+              (incoming().status == 'RECOVERED' && incoming().active == false && incoming().isPublic == false && 'recoveredAt' in incoming() && incoming().recoveredAt == request.time)
+            )
+          ) ||
+          (
+            existing().ownerId == request.auth.uid
+            && !(existing().status in ['RECOVERED', 'recovered', 'archived'])
+            && !(incoming().status in ['RECOVERED', 'recovered'])
+            && !('recoveredAt' in incoming())
+            && incoming().diff(existing()).affectedKeys().hasOnly(['itemName', 'category', 'color', 'brand', 'description', 'location', 'lastSeenAt', 'imageUrl', 'status', 'active', 'isPublic', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(reportId) && isVerifiedEmail() && !(existing().status in ['RECOVERED', 'recovered']) && (isAdmin() || existing().ownerId == request.auth.uid);
+    }
+
+    match /found_items/{itemId} {
+      allow get: if isValidId(itemId) && isSignedIn() && (isAdmin() || existing().finderId == request.auth.uid || existing().isPublic == true);
+      allow list: if isAdmin() || (isSignedIn() && (resource.data.finderId == request.auth.uid || resource.data.isPublic == true));
+      allow create: if isValidId(itemId)
+        && isVerifiedEmail()
+        && isValidFoundItem(incoming())
+        && incoming().finderId == request.auth.uid
+        && incoming().status == 'available'
+        && incoming().active == true
+        && !('recoveredAt' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(itemId)
+        && isVerifiedEmail()
+        && isValidFoundItem(incoming())
+        && incoming().finderId == existing().finderId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isAdmin()
+            && !(existing().status in ['RETURNED', 'RECOVERED', 'recovered'])
+            && incoming().diff(existing()).affectedKeys().hasOnly(['itemName', 'category', 'color', 'brand', 'description', 'location', 'keptLocation', 'imageUrl', 'status', 'active', 'isPublic', 'recoveredAt', 'updatedAt'])
+            && (
+              !(incoming().status in ['RETURNED', 'RECOVERED', 'recovered']) ||
+              (incoming().status == 'RETURNED' && incoming().active == false && incoming().isPublic == false && 'recoveredAt' in incoming() && incoming().recoveredAt == request.time)
+            )
+          ) ||
+          (
+            existing().finderId == request.auth.uid
+            && !(existing().status in ['RETURNED', 'RECOVERED', 'recovered', 'archived'])
+            && !(incoming().status in ['RETURNED', 'RECOVERED', 'recovered'])
+            && !('recoveredAt' in incoming())
+            && incoming().diff(existing()).affectedKeys().hasOnly(['itemName', 'category', 'color', 'brand', 'description', 'location', 'keptLocation', 'imageUrl', 'status', 'active', 'isPublic', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(itemId) && isVerifiedEmail() && !(existing().status in ['RETURNED', 'RECOVERED', 'recovered']) && (isAdmin() || existing().finderId == request.auth.uid);
+    }
+
+    function isActiveLostDoc(lostId) {
+      return exists(/databases/$(database)/documents/lost_reports/$(lostId))
+        && !(get(/databases/$(database)/documents/lost_reports/$(lostId)).data.status in ['RECOVERED', 'recovered', 'archived'])
+        && (!('active' in get(/databases/$(database)/documents/lost_reports/$(lostId)).data) || get(/databases/$(database)/documents/lost_reports/$(lostId)).data.active == true);
+    }
+
+    function isActiveFoundDoc(foundId) {
+      return exists(/databases/$(database)/documents/found_items/$(foundId))
+        && !(get(/databases/$(database)/documents/found_items/$(foundId)).data.status in ['RETURNED', 'RECOVERED', 'recovered', 'archived'])
+        && (!('active' in get(/databases/$(database)/documents/found_items/$(foundId)).data) || get(/databases/$(database)/documents/found_items/$(foundId)).data.active == true);
+    }
+
+    match /matches/{matchId} {
+      allow get: if isValidId(matchId) && isSignedIn() && (isAdmin() || existing().lostOwnerId == request.auth.uid || existing().finderId == request.auth.uid);
+      allow list: if isAdmin() || (isSignedIn() && (resource.data.lostOwnerId == request.auth.uid || resource.data.finderId == request.auth.uid));
+      allow create: if isValidId(matchId)
+        && isVerifiedEmail()
+        && isValidMatch(incoming())
+        && (incoming().lostOwnerId == request.auth.uid || incoming().finderId == request.auth.uid || isAdmin())
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isActiveLostDoc(incoming().lostId)
+        && isActiveFoundDoc(incoming().foundId);
+      allow update: if isValidId(matchId)
+        && isVerifiedEmail()
+        && isValidMatch(incoming())
+        && incoming().lostId == existing().lostId
+        && incoming().lostOwnerId == existing().lostOwnerId
+        && incoming().foundId == existing().foundId
+        && incoming().finderId == existing().finderId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'claimAnswers', 'reason', 'distinguishingQuestions', 'updatedAt'])) ||
+          (
+            existing().status != 'claimed'
+            && existing().status != 'rejected'
+            && isActiveLostDoc(existing().lostId)
+            && isActiveFoundDoc(existing().foundId)
+            && (
+              (existing().lostOwnerId == request.auth.uid && existing().status in ['pending', 'claim_submitted'] && incoming().status == 'claim_submitted' && incoming().diff(existing()).affectedKeys().hasOnly(['claimAnswers', 'status', 'updatedAt'])) ||
+              (existing().finderId == request.auth.uid && existing().status == 'claim_submitted' && incoming().status in ['claimed', 'rejected'] && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+            )
+          )
+        );
+      allow delete: if isValidId(matchId) && isVerifiedEmail() && isAdmin();
+    }
+
+    function isMatchParticipantNotification(data) {
+      return 'relatedId' in data
+        && isValidId(data.relatedId)
+        && exists(/databases/$(database)/documents/matches/$(data.relatedId))
+        && (
+          request.auth.uid == get(/databases/$(database)/documents/matches/$(data.relatedId)).data.lostOwnerId ||
+          request.auth.uid == get(/databases/$(database)/documents/matches/$(data.relatedId)).data.finderId
+        )
+        && (
+          data.userId == get(/databases/$(database)/documents/matches/$(data.relatedId)).data.lostOwnerId ||
+          data.userId == get(/databases/$(database)/documents/matches/$(data.relatedId)).data.finderId
+        );
+    }
+
+    function isRecoveryParticipantNotification(data) {
+      return 'relatedId' in data
+        && isValidId(data.relatedId)
+        && exists(/databases/$(database)/documents/recoveries/$(data.relatedId))
+        && (
+          request.auth.uid == get(/databases/$(database)/documents/recoveries/$(data.relatedId)).data.ownerId ||
+          request.auth.uid == get(/databases/$(database)/documents/recoveries/$(data.relatedId)).data.finderId
+        )
+        && (
+          data.userId == get(/databases/$(database)/documents/recoveries/$(data.relatedId)).data.ownerId ||
+          data.userId == get(/databases/$(database)/documents/recoveries/$(data.relatedId)).data.finderId
+        );
+    }
+
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(notificationId)
+        && isVerifiedEmail()
+        && isValidNotification(incoming())
+        && incoming().senderId == request.auth.uid
+        && incoming().read == false
+        && incoming().createdAt == request.time
+        && (
+          isAdmin() ||
+          incoming().userId == request.auth.uid ||
+          (incoming().type in ['match', 'claim'] && isMatchParticipantNotification(incoming())) ||
+          (incoming().type in ['confirmed', 'recovery'] && isRecoveryParticipantNotification(incoming()))
+        );
+      allow update: if isValidId(notificationId)
+        && isVerifiedEmail()
+        && isValidNotification(incoming())
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().senderId == existing().senderId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+      allow delete: if isValidId(notificationId) && isVerifiedEmail() && existing().userId == request.auth.uid;
+    }
+
+    match /recoveries/{recoveryId} {
+      allow get: if isValidId(recoveryId) && isSignedIn() && (isAdmin() || existing().ownerId == request.auth.uid || existing().finderId == request.auth.uid);
+      allow list: if isAdmin() || (isSignedIn() && (resource.data.ownerId == request.auth.uid || resource.data.finderId == request.auth.uid));
+      allow create: if isValidId(recoveryId)
+        && isVerifiedEmail()
+        && isValidRecovery(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/matches/$(incoming().matchId))
+        && (
+          (
+            isAdmin()
+            && (
+              incoming().stage != 'completed' ||
+              (
+                'recoveredAt' in incoming()
+                && incoming().recoveredAt == request.time
+                && 'confirmedByAdminId' in incoming()
+                && incoming().confirmedByAdminId == request.auth.uid
+                && get(/databases/$(database)/documents/matches/$(incoming().matchId)).data.status in ['claim_submitted', 'claimed']
+              )
+            )
+          ) ||
+          (
+            (incoming().ownerId == request.auth.uid || incoming().finderId == request.auth.uid)
+            && incoming().stage == 'verified'
+            && !('recoveredAt' in incoming())
+            && !('confirmedByAdminId' in incoming())
+            && !('confirmedByAdminEmail' in incoming())
+          )
+        );
+      allow update: if isValidId(recoveryId)
+        && isVerifiedEmail()
+        && isValidRecovery(incoming())
+        && existing().stage != 'completed'
+        && incoming().matchId == existing().matchId
+        && incoming().lostId == existing().lostId
+        && incoming().foundId == existing().foundId
+        && incoming().ownerId == existing().ownerId
+        && incoming().finderId == existing().finderId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['pickupLocation', 'scheduledHandover', 'notes', 'stage', 'recoveredAt', 'confirmedByAdminId', 'confirmedByAdminEmail', 'updatedAt'])
+            && (
+              incoming().stage != 'completed' ||
+              (
+                'recoveredAt' in incoming()
+                && incoming().recoveredAt == request.time
+                && 'confirmedByAdminId' in incoming()
+                && incoming().confirmedByAdminId == request.auth.uid
+                && get(/databases/$(database)/documents/matches/$(incoming().matchId)).data.status in ['claim_submitted', 'claimed']
+              )
+            )
+          ) ||
+          (
+            (existing().ownerId == request.auth.uid || existing().finderId == request.auth.uid)
+            && incoming().stage in ['verified', 'pickup_scheduled', 'handed_over']
+            && !('recoveredAt' in incoming())
+            && !('confirmedByAdminId' in incoming())
+            && !('confirmedByAdminEmail' in incoming())
+            && incoming().diff(existing()).affectedKeys().hasOnly(['pickupLocation', 'scheduledHandover', 'notes', 'stage', 'updatedAt'])
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /claims/{claimId} {
+      allow get: if isValidId(claimId) && isSignedIn() && isAdmin();
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isValidId(adminId) && isAdmin() && isValidAdminRecord(incoming());
+      allow delete: if isValidId(adminId) && isAdmin();
+    }
+  }
+}
